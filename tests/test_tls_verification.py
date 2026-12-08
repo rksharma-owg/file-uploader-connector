@@ -8,7 +8,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).parents[1] / "scripts"))
 
-from main import CsvUploader
+from main import CsvUploader, REQUEST_TIMEOUT
 
 
 class TlsVerificationTests(unittest.TestCase):
@@ -21,8 +21,10 @@ class TlsVerificationTests(unittest.TestCase):
         self.uploader.CONNECTION_UUID = "connection"
         self.uploader.PROFILE_UUID = "profile"
         self.uploader.generated_jwt = "token"
+        self.uploader.EXECUTION_UUID = "execution"
         self.uploader.QAS_JWT_TOKEN_URI = "/auth"
         self.uploader.QAS_USER_LEVEL_OAUTH_JWT_TOKEN_URI = "/auth/oidc"
+        self.uploader.QAS_SUBSCRIPTION_LEVEL_OAUTH_JWT_TOKEN_URI = "/auth/oauth"
 
     @patch("main.requests.post")
     def test_password_auth_uses_requests_default_certificate_verification(self, post):
@@ -37,9 +39,14 @@ class TlsVerificationTests(unittest.TestCase):
         post.return_value = Mock(status_code=200)
 
         with tempfile.NamedTemporaryFile() as chunk:
-            self.uploader.upload_call(chunk.name, "chunk.csv")
+            self.uploader.upload_call(chunk.name, "chunk.csv", 2, True)
 
         self.assertNotIn("verify", post.call_args.kwargs)
+
+        self.assertEqual(post.call_args.kwargs["timeout"], REQUEST_TIMEOUT)
+        self.assertEqual(post.call_args.kwargs["headers"]["executionUuid"], "execution")
+        self.assertEqual(post.call_args.kwargs["headers"]["chunkIndex"], "2")
+        self.assertEqual(post.call_args.kwargs["headers"]["lastChunk"], "true")
 
     @patch("main.requests.post")
     def test_oauth_auth_uses_requests_default_certificate_verification(self, post):
