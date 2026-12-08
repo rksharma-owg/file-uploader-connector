@@ -1,0 +1,43 @@
+name: Uploader PR refresh preflight
+on:
+  push:
+    branches: [ci/uploader-refresh-preflight]
+permissions:
+  contents: read
+jobs:
+  tests:
+    name: ${{ matrix.change.name }} / Python ${{ matrix.python }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.11', '3.14']
+        change:
+          - name: TLS verification
+            sha: b6afbe958925dcde94de3c9f799356b19aa86320
+          - name: CSV size
+            sha: 079fda367d4a79ce2410937622caad6a37c0f934
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.change.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Verify contribution and upstream base
+        env:
+          EXPECTED_SHA: ${{ matrix.change.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          test "$(git rev-parse HEAD^2)" = 16ccfe3d90acf25d22366b49fb7ed5ca3805113f
+          git diff HEAD^2 HEAD --check
+      - name: Install repository dependencies and run tests
+        run: |
+          python --version
+          python -m pip install -r requirements.txt
+          python -m pip check
+          python -B -m unittest discover -s tests -v
